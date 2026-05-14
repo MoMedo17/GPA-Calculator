@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AcademiCalc — GPA & CGPA Calculator · FoE MTE</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="light-mode">
+
+<!-- ===== TOP NAV ===== -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-icon">◈</div>
+      <div>
+        <div class="brand-name">AcademiCalc</div>
+        <div class="brand-sub">FoE · MTE Program · Built by Mohamed Ayman</div>
+      </div>
+    </div>
+    <nav class="topbar-actions">
+      <button class="nav-btn active" data-tab="calculator" onclick="switchTab('calculator')">Calculator</button>
+      <button class="nav-btn" data-tab="history" onclick="switchTab('history')">History</button>
+      <button class="nav-btn" data-tab="predict" onclick="switchTab('predict')">Predict</button>
+      <button class="btn-icon" id="darkToggle" onclick="toggleDark()" title="Toggle dark mode">☀</button>
+      <button class="btn-icon" onclick="exportPDF()" title="Export PDF">⬇</button>
+      <button class="btn-icon" onclick="exportJSON()" title="Export JSON backup">⎙</button>
+      <button class="btn-icon" onclick="triggerImportJSON()" title="Import JSON backup">⇪</button>
+      <input type="file" id="jsonFileInput" accept=".json" style="display:none" onchange="importJSON(event)" />
+      <button class="btn-danger-sm" onclick="confirmReset()">Reset All</button>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== MAIN ===== -->
+<main>
+
+  <!-- ===== STATS STRIP ===== -->
+  <section class="stats-strip" id="statsStrip">
+    <div class="stat-card" id="sc-cgpa">
+      <div class="stat-label">Current CGPA</div>
+      <div class="stat-value" id="stat-cgpa">—</div>
+      <div class="stat-badge" id="stat-badge">No Data</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Completed Semesters</div>
+      <div class="stat-value" id="stat-sems">0</div>
+      <div class="stat-badge neutral">Semesters</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Credits Earned</div>
+      <div class="stat-value" id="stat-credits">0</div>
+      <div class="stat-badge neutral">Credit Hours</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Last Semester GPA</div>
+      <div class="stat-value" id="stat-last">—</div>
+      <div class="stat-badge neutral">Semester</div>
+    </div>
+  </section>
+
+  <!-- ===== CGPA PROGRESS BAR ===== -->
+  <section class="cgpa-progress-section">
+    <div class="progress-label">
+      <span>CGPA Progress</span>
+      <span id="progress-val">0 / 4.0</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      <div class="progress-markers">
+        <span style="left:57.5%">2.3</span>
+        <span style="left:67.5%">2.7</span>
+        <span style="left:75%">3.0</span>
+        <span style="left:82.5%">3.3</span>
+        <span style="left:92.5%">3.7</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TAB: CALCULATOR ===== -->
+  <div id="tab-calculator" class="tab-content active">
+    <div class="two-col">
+
+      <!-- LEFT: Semester picker -->
+      <aside class="semester-picker card">
+        <div class="card-header">
+          <span class="card-title">Semesters</span>
+        </div>
+        <div class="semester-list" id="semesterList"></div>
+        <div class="semester-extra-actions">
+          <button class="btn-sidebar secondary" onclick="openAddSummerModal()">☀ Add Summer Semester</button>
+          <button class="btn-sidebar secondary" onclick="openAddRegularModal()">+ Add Regular Semester</button>
+        </div>
+      </aside>
+
+      <!-- RIGHT: Course table + results -->
+      <section class="course-section">
+        <div class="card" id="courseCard" style="display:none">
+          <div class="card-header">
+            <span class="card-title" id="courseCardTitle">Courses</span>
+            <div class="card-actions course-top-actions">
+              <label class="toggle-label">
+                <input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)" />
+                <span>Select all</span>
+              </label>
+              <button class="add-course-btn" onclick="openAddCourseModal()">+ Add Course</button>
+              <button class="btn-outline" onclick="openRenameSemModal()" title="Rename semester">✎ Rename</button>
+              <button class="btn-outline btn-outline-danger" onclick="confirmDeleteSem()" title="Delete semester">✕ Delete</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="course-table" id="courseTable">
+              <thead>
+                <tr>
+                  <th style="width:36px"></th>
+                  <th>Code</th>
+                  <th>Course Name</th>
+                  <th style="width:60px">Cr.</th>
+                  <th style="width:120px">Grade</th>
+                  <th style="width:40px"></th>
+                </tr>
+              </thead>
+              <tbody id="courseBody"></tbody>
+            </table>
+          </div>
+
+          <div class="calc-footer">
+            <button class="btn-primary" onclick="calculateGPA()">Calculate GPA →</button>
+          </div>
+        </div>
+
+        <!-- Result card -->
+        <div class="result-card card" id="resultCard" style="display:none">
+          <div class="card-header">
+            <span class="card-title">Results</span>
+            <button class="btn-sm" onclick="saveAndContinue()">Save & Continue ✓</button>
+          </div>
+          <div class="results-grid">
+            <div class="res-item">
+              <div class="res-label">Semester GPA</div>
+              <div class="res-val big" id="res-semgpa">—</div>
+            </div>
+            <div class="res-item">
+              <div class="res-label">Cumulative CGPA</div>
+              <div class="res-val big accent" id="res-cgpa">—</div>
+            </div>
+            <div class="res-item">
+              <div class="res-label">Credits Earned (Sem)</div>
+              <div class="res-val" id="res-earned">—</div>
+            </div>
+            <div class="res-item">
+              <div class="res-label">Credits Attempted (Sem)</div>
+              <div class="res-val" id="res-attempted">—</div>
+            </div>
+          </div>
+          <div class="gpa-status-bar" id="gpaStatusBar"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- CGPA Chart -->
+    <div class="card chart-card" id="chartCard" style="display:none">
+      <div class="card-header">
+        <span class="card-title">CGPA Progression</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="cgpaChart"></canvas>
+      </div>
+    </div>
+
+  </div><!-- end tab-calculator -->
+
+  <!-- ===== TAB: HISTORY ===== -->
+  <div id="tab-history" class="tab-content">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Semester History</span>
+      </div>
+      <div id="historyContent">
+        <div class="empty-state">No semesters saved yet. Calculate a semester first.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB: PREDICT ===== -->
+  <div id="tab-predict" class="tab-content">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">CGPA Predictor</span>
+      </div>
+      <p class="helper-text">Enter expected grades for upcoming semesters to predict your future CGPA.</p>
+      <div class="predict-form" id="predictForm">
+        <div class="predict-row">
+          <label>Expected Credits (next sem)</label>
+          <input type="number" id="pred-credits" min="1" max="25" value="18" class="pred-input" />
+        </div>
+        <div class="predict-row">
+          <label>Expected GPA (next sem)</label>
+          <select id="pred-gpa" class="pred-input">
+            <option value="4.0">A+ (4.0)</option>
+            <option value="3.7">A (3.7)</option>
+            <option value="3.3">B+ (3.3)</option>
+            <option value="3.0" selected>B (3.0)</option>
+            <option value="2.7">C+ (2.7)</option>
+            <option value="2.3">C (2.3)</option>
+            <option value="2.0">D+ (2.0)</option>
+            <option value="1.7">D (1.7)</option>
+            <option value="1.0">F / WF (1.0)</option>
+          </select>
+        </div>
+        <button class="btn-primary" onclick="predictCGPA()">Predict →</button>
+      </div>
+      <div class="predict-result" id="predictResult" style="display:none">
+        <div class="pred-res-label">Predicted CGPA after next semester</div>
+        <div class="pred-res-val" id="pred-res-val">—</div>
+        <div class="pred-res-status" id="pred-res-status"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ===== MODALS ===== -->
+
+<!-- Reset confirm modal -->
+<div class="modal-overlay" id="resetModal" style="display:none" onclick="if(event.target===this)closeModal('resetModal')">
+  <div class="modal">
+    <div class="modal-title">Reset All Data?</div>
+    <p>This will delete all saved semester history and reset your CGPA. This cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal('resetModal')">Cancel</button>
+      <button class="btn-danger" onclick="resetAll()">Yes, Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete semester confirm modal -->
+<div class="modal-overlay" id="deleteSemModal" style="display:none" onclick="if(event.target===this)closeModal('deleteSemModal')">
+  <div class="modal">
+    <div class="modal-title">Delete Semester?</div>
+    <p id="deleteSemMsg">This will permanently remove this semester and all its courses from your data.</p>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal('deleteSemModal')">Cancel</button>
+      <button class="btn-danger" onclick="deleteSemester()">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Course Modal -->
+<div class="modal-overlay" id="addCourseModal" style="display:none" onclick="if(event.target===this)closeModal('addCourseModal')">
+  <div class="modal large">
+    <div class="modal-title">Add Course</div>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchModalTab('custom')">Custom Course</button>
+      <button class="modal-tab" onclick="switchModalTab('import')">Import from Semester</button>
+    </div>
+
+    <!-- Custom course -->
+    <div id="modal-custom" class="modal-tab-panel active">
+      <div class="modal-inputs">
+        <div class="modal-group">
+          <label>Course Code (optional)</label>
+          <input type="text" id="new-course-code" placeholder="e.g. MTE 301" maxlength="20" />
+        </div>
+        <div class="modal-group">
+          <label>Course Name *</label>
+          <input type="text" id="new-course-name" placeholder="e.g. Advanced Robotics" maxlength="80" />
+        </div>
+        <div class="modal-group">
+          <label>Credit Hours *</label>
+          <input type="number" id="new-course-credits" min="1" max="10" value="3" />
+        </div>
+        <div class="modal-group">
+          <label>Grade *</label>
+          <select id="new-course-grade">
+            <option>A+</option><option>A</option><option>B+</option>
+            <option selected>B</option><option>C+</option><option>C</option>
+            <option>D+</option><option>D</option><option>F</option><option>WF</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions" style="margin-top:24px">
+        <button class="btn-ghost" onclick="closeModal('addCourseModal')">Cancel</button>
+        <button class="btn-primary" onclick="addCustomCourse()">Add Course</button>
+      </div>
+    </div>
+
+    <!-- Import course -->
+    <div id="modal-import" class="modal-tab-panel">
+      <p style="color:var(--text-muted);font-size:13px;margin-top:14px;margin-bottom:12px">
+        Select courses from other semesters to copy into the current semester.
+      </p>
+      <div id="importCourseList" class="import-course-list"></div>
+      <div class="modal-actions" style="margin-top:16px">
+        <button class="btn-ghost" onclick="closeModal('addCourseModal')">Cancel</button>
+        <button class="btn-primary" onclick="importSelectedCourses()">Import Selected</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Summer Semester Modal -->
+<div class="modal-overlay" id="addSummerModal" style="display:none" onclick="if(event.target===this)closeModal('addSummerModal')">
+  <div class="modal">
+    <div class="modal-title">Add Summer Semester</div>
+    <div class="modal-inputs">
+      <div class="modal-group">
+        <label>Semester Name *</label>
+        <input type="text" id="summer-name" placeholder="e.g. Summer 2025" maxlength="40" />
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:24px">
+      <button class="btn-ghost" onclick="closeModal('addSummerModal')">Cancel</button>
+      <button class="btn-primary" onclick="addSummerSemester()">Create Semester</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Regular Semester Modal -->
+<div class="modal-overlay" id="addRegularModal" style="display:none" onclick="if(event.target===this)closeModal('addRegularModal')">
+  <div class="modal">
+    <div class="modal-title">Add Regular Semester</div>
+    <div class="modal-inputs">
+      <div class="modal-group">
+        <label>Semester Name *</label>
+        <input type="text" id="regular-name" placeholder="e.g. Semester 10" maxlength="40" />
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:24px">
+      <button class="btn-ghost" onclick="closeModal('addRegularModal')">Cancel</button>
+      <button class="btn-primary" onclick="addRegularSemester()">Create Semester</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rename Semester Modal -->
+<div class="modal-overlay" id="renameSemModal" style="display:none" onclick="if(event.target===this)closeModal('renameSemModal')">
+  <div class="modal">
+    <div class="modal-title">Rename Semester</div>
+    <div class="modal-inputs">
+      <div class="modal-group">
+        <label>New Name *</label>
+        <input type="text" id="rename-sem-input" placeholder="e.g. Semester 5" maxlength="40" />
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:24px">
+      <button class="btn-ghost" onclick="closeModal('renameSemModal')">Cancel</button>
+      <button class="btn-primary" onclick="renameSemester()">Rename</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
